@@ -1,0 +1,12 @@
+selenium==3.141.0
+requests==2.23.0
+wget==3.2.0
+Appium-Python-Client==0.50
+BeautifulSoup4==4.8.2
+pytest==5.3.5
+pytest-html==2.0.1
+yagmail==0.11.224
+psutil==5.7.0
+lxml==4.5.0
+names==0.3.0
+python-dotenv==0.21.1

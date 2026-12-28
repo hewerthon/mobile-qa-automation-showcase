@@ -1,0 +1,159 @@
+steps:
+  - template: ./run_appium.yml
+    parameters:
+      opencv: ${{ parameters.opencv }}
+  - template: ./run_download_apks.yml
+    parameters:
+      branch_execution_android: ${{ parameters.branch_execution_android }}
+      run_by_id: ${{ parameters.run_by_id }}
+  #- script: bash ./start-emulator.sh
+  - script: |
+      #!/bin/bash
+
+      declare -r emulator="system-images;android-${{ parameters.android_Sdk_Version }};google_apis;x86_64"
+
+      ${ANDROID_HOME}/tools/bin/sdkmanager --list
+
+      la -l ${ANDROID_HOME}/system-images/
+
+      echo "y" | ${ANDROID_HOME}/tools/bin/sdkmanager --install "$emulator"
+
+      #cd ${ANDROID_HOME}
+      #ls -l
+      #rm -rf system-images/android-29/google_apis/x86 && unzip $(agent.buildDirectory)/s/Drives/x86-29_r09.zip -d system-images/android-29/google_apis
+      #unzip $(agent.buildDirectory)/s/Drives/x86-29_r09.zip
+
+      #unzip $(agent.buildDirectory)/s/Drives/emulator-5556.avd.zip
+
+      # Create emulator
+      echo "no" | ${ANDROID_HOME}/tools/bin/avdmanager create avd -d "Nexus 6P" -n emulator-5554 -k "${emulator}" --force
+
+      #echo "no" | ${ANDROID_HOME}/tools/bin/avdmanager create avd -d "Nexus 6P" -n emulator-5556 -k "${emulator}" --force -p $(agent.buildDirectory)/s/Drives/emulator-5556.avd
+
+      echo "Device name "
+      $ANDROID_HOME/emulator/emulator -list-avds
+
+      echo "Starting emulator"
+
+      # Start emulator in background
+      nohup ${ANDROID_HOME}/emulator/emulator -avd emulator-5554 -no-boot-anim -no-snapshot > $(agent.buildDirectory)/s/tests/Reports/android-log-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+      ${ANDROID_HOME}/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '\r') ]]; do sleep 1; done; input keyevent 82'
+
+      #nohup $ANDROID_HOME/emulator/emulator -avd emulator-5556 -no-boot-anim -no-snapshot > $(agent.buildDirectory)/s/tests/Reports/android-log-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+      #${ANDROID_HOME}/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '\r') ]]; do sleep 1; done; input keyevent 82'
+
+      #sleep 360
+      #${ANDROID_HOME}/platform-tools/adb devices
+
+      ${ANDROID_HOME}/platform-tools/adb shell "su 0 setprop persist.sys.locale pt-PT";adb shell "su 0 setprop persist.sys.country PT";adb shell "su 0 setprop ctl.restart zygote"
+      sleep 90
+
+      #${ANDROID_HOME}/platform-tools/adb -s emulator-5556 shell "su 0 setprop persist.sys.locale pt-PT";adb -s emulator-5556 shell "su 0 setprop persist.sys.country PT";adb -s emulator-5556 shell "su 0 setprop ctl.restart zygote"
+      #sleep 90
+
+      # List devices open
+      ${ANDROID_HOME}/platform-tools/adb devices -l
+
+      ${ANDROID_HOME}/platform-tools/adb -s emulator-5554 shell getprop ro.build.version.release
+
+      ${ANDROID_HOME}/platform-tools/adb -s emulator-5554 shell getprop ro.build.version.sdk
+
+      cd $(agent.buildDirectory)/s/tests/app/
+
+      ${ANDROID_HOME}/platform-tools/adb install app_qa_candidate_release.apk
+
+      ${ANDROID_HOME}/platform-tools/adb shell monkey -p com.example.mobilebank -c android.intent.category.LAUNCHER 1
+
+      echo "Emulator started"
+
+    displayName: Create and run Emulator
+    continueOnError: true
+    enabled: true
+
+  - script: |
+      #!/bin/bash
+
+      cd $(agent.buildDirectory)/s/tests
+
+      echo "${{ parameters.run_by_id_enable }}"
+
+      if [ ${{ parameters.run_by_id_enable }} = True ]
+      then
+        APK_FILE_NAME="app_qa_${{ parameters.branch_execution_android }}_id_release.apk"
+        echo "$APK_FILE_NAME"
+        echo "$APK_FILE_NAME" > apk_file.txt
+      else
+        APK_FILE_NAME="app_qa_${{ parameters.branch_execution_android }}_release.apk"
+        echo "$APK_FILE_NAME"
+        echo "$APK_FILE_NAME" > apk_file.txt
+      fi
+
+      python -m pytest ${{ parameters.testFiles}} ${{ parameters.pytestOptAndroid }}
+
+    displayName: Run ${{ parameters.name }}
+    continueOnError: true
+    enabled: true
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+
+  - script: |
+      #!/bin/bash
+
+      set -eo pipefail
+
+      cd $(agent.buildDirectory)/s/tests
+
+      find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+      find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+      find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+      ls -l
+      zip -r Reports-PyBot-Android Reports
+      ls -l
+
+    displayName: Zip folder ${{ parameters.name }}
+    continueOnError: true
+    enabled: true
+
+  - template: ./run_send_email_android.yml
+    parameters:
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+      name: ${{ parameters.name }}
+      branch_execution_android: ${{ parameters.branch_execution_android }}
+      run_by_id: ${{ parameters.run_by_id }}
+      run_by_id_enable: ${{ parameters.run_by_id_enable }}
+  - template: ./run_publish_test_result.yml
+  - template: ./run_save_appium_log.yml
+  - template: ./run_analyse_android.yml
+    parameters:
+      name: ${{ parameters.name }}
+
+  - script: |
+      #!/bin/bash
+
+      result="$(agent.buildDirectory)/s/tests/test_result.txt"
+
+      echo "$result"
+
+      #check if a file exist
+      if [ -f "$result" ]
+      then
+          echo "One or more testcases failed"
+          exit 1
+      else
+          echo "Tests passed"
+      fi
+
+    displayName: Tests passed
+    continueOnError: false
+    enabled: true

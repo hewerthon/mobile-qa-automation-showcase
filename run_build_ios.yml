@@ -1,0 +1,127 @@
+steps:
+- task: Bash@3
+  inputs:
+    displayName: 'Check branch to build iOS'
+    continueOnError: true
+    targetType: 'inline'
+    script: |
+      pwd
+
+      ls -l
+
+      #git pull
+      #git remote update
+      #git fetch --all --prune
+
+      git status
+      git show-ref
+
+      #git checkout --force refs/remotes/origin/${{ parameters.branch_name }}
+      git checkout --force refs/tags/${{ parameters.branch_name }}
+
+      git status
+
+      ls -l $(agent.buildDirectory)/s/DevTools/E.FeatureFlag.swift
+      cat $(agent.buildDirectory)/s/DevTools/E.FeatureFlag.swift
+
+- script: |
+    #!/bin/bash
+
+    set -eo pipefail
+
+
+    ls -l $(agent.buildDirectory)/s/DevTools/E.FeatureFlag.swift
+    cat $(agent.buildDirectory)/s/DevTools/E.FeatureFlag.swift
+    rm Cartfile
+    rm Cartfile.resolved
+    touch Cartfile
+    make carthage_extract
+    SRCROOT=`pwd`
+    export SRCROOT
+    ${SRCROOT}/mobilebank/Resources/merge-localizables.sh
+  displayName: 'Merge localizables...'
+
+#############################################
+## --> For DistributionService & TestFlight Apps <-- ##
+#############################################
+
+- task: Bash@3
+  displayName: 'Create folder output'
+  inputs:
+    targetType: 'inline'
+    script: |
+      ls -l
+      mkdir output
+      ls -l $(agent.buildDirectory)/s/output/
+
+- task: Xcode@5
+  displayName: 'Build project in Xcode'
+  enabled: true
+  inputs:
+    actions: 'archive'
+    sdk: 'iphonesimulator'
+    configuration: 'Release (QA)'
+    xcWorkspacePath: 'mobilebank.xcworkspace'
+    scheme: 'mobilebank QA'
+    xcodeVersion: 'specifyPath'
+    xcodeDeveloperDir: '/Applications/Xcode_11.4.app'
+    packageApp: 'true'
+    useXcpretty: 'false'
+    exportMethod: 'ad-hoc'
+    exportOptions: 'plist' #'$(ExportOptions)'
+    #exportOptionsPlist: '$(agent.buildDirectory)/s/mobilebank/Support/Info.plist'
+    signingOption: 'default'
+    args: 'ARCHS=x86_64 VALID_ARCHS=x86_64 -archivePath $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive'
+
+- task: Bash@3
+  displayName: 'Create IPA file'
+  continueOnError: true
+  inputs:
+    targetType: 'inline'
+    script: |
+      pwd
+
+      ls -l
+
+      #/usr/bin/xcodebuild -sdk iphonesimulator -configuration "Debug (QA)" archive ARCHS=x86_64 VALID_ARCHS=x86_64 -workspace mobilebank.xcworkspace -scheme "mobilebank QA" -archivePath $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive  || die "build failed"
+
+      echo "Conteudo Archive folder"
+      ls -l  $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/
+
+      cd $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/
+
+      mkdir Payload
+
+      ls -l
+
+      mv "mobilebank QA.app" $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/Payload/
+
+      echo "Conteudo Payload folder"
+
+      ls -l $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/Payload/
+
+      zip -r "mobilebank QA.ipa" $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/Payload
+
+      echo "IPA file"
+      ls -l $(agent.buildDirectory)/s/output/ReleaseMobileBankApp.xcarchive/Products/Applications/
+      #mv $(agent.buildDirectory)/s/output/mobilebank\ QA.app $(agent.buildDirectory)/s/output/mobilebank\ QA.ipa
+
+- task: CopyFiles@2
+  displayName: 'Copy IPA file'
+  inputs:
+    contents: '**/output/ReleaseMobileBankApp.xcarchive/Products/Applications/mobilebank\ QA.ipa'
+    targetFolder: '$(build.artifactStagingDirectory)'
+
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish IPA file'
+  inputs:
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+    ArtifactName: 'drop'
+    publishLocation: 'Container'
+
+- task: PublishPipelineArtifact@1
+  enabled: false
+  inputs:
+    targetPath: '**/output/ReleaseMobileBankApp.xcarchive/Products/Applications/mobilebank\ QA.ipa'
+    artifact: 'mobilebank_ios_simulator'
+    publishLocation: 'pipeline'

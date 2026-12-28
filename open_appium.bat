@@ -1,0 +1,1 @@
+appium -a 127.0.0.1 -p 4723 --relaxed-security > C:\\Users\\alice\\Projects\\mobile-qa-automation-framework\\tests\\Reports\\appium_log.txt 2>&1

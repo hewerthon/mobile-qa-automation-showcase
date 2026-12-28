@@ -1,0 +1,5 @@
+steps:
+- script: sudo xcode-select -s /Applications/Xcode_${{ parameters.xcode_Build_IOS }}.app/Contents/Developer
+  displayName: Xcode Select ${{ parameters.xcode_Build_IOS }}
+- script: xcrun simctl list
+  displayName: List Installed Simulators

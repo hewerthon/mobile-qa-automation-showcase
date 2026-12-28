@@ -1,0 +1,175 @@
+parameters:
+  vmImage: 'macOS-latest'
+  pytestOpt: '-v -s --device ios --html=$(agent.buildDirectory)/s/tests/Reports/ios-report.html --self-contained-html'
+  pytestOptAndroid: '-v -s --device android --html=$(agent.buildDirectory)/s/tests/Reports/android-report-login.html --self-contained-html'
+  androidSdkVer: 29
+  xcodeForIOS: 11.4.1
+  CI: true
+
+jobs:
+  - job: ios_suite_F2_onboarding_test
+    timeoutInMinutes: 30
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F2_onboarding_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          testFiles: 'ios_suite_F2_onboarding_test.py'
+          CI: ${{ parameters.ci }}
+          xcodeForIOS: ${{ parameters.xcodeForIOS }}
+
+  - job: android_suite_F2_onboarding_test
+    dependsOn: ios_suite_F2_onboarding_test
+    timeoutInMinutes: 30
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F2_onboarding_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          testFiles: 'android_suite_F2_onboarding_test.py'
+          CI: ${{ parameters.ci }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+
+  - job: ios_suite_F7_settings_part1_test
+    dependsOn: android_suite_F2_onboarding_test
+    timeoutInMinutes: 50
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F7_settings_part1_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          testFiles: 'ios_suite_F7_settings_part1_test.py'
+          CI: ${{ parameters.ci }}
+          xcodeForIOS: ${{ parameters.xcodeForIOS }}
+
+  - job: ios_suite_F7_settings_part2_test
+    dependsOn: ios_suite_F7_settings_part1_test
+    timeoutInMinutes: 50
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F7_settings_part2_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          testFiles: 'ios_suite_F7_settings_part2_test.py'
+          CI: ${{ parameters.ci }}
+          xcodeForIOS: ${{ parameters.xcodeForIOS }}
+
+  - job: android_suite_F7_settings_test
+    dependsOn: ios_suite_F7_settings_part2_test
+    timeoutInMinutes: 50
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F7_settings_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          testFiles: 'android_suite_F7_settings_test.py'
+          CI: ${{ parameters.ci }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+
+  - job: ios_suite_F3_inOut_test
+    dependsOn: android_suite_F7_settings_test
+    timeoutInMinutes: 35
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F3_inOut_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          testFiles: 'ios_suite_F3_inOut_test.py'
+          CI: ${{ parameters.ci }}
+          xcodeForIOS: ${{ parameters.xcodeForIOS }}
+
+  - job: android_suite_F3_inOut_payments_test
+    dependsOn: ios_suite_F3_inOut_test
+    timeoutInMinutes: 35
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F3_inOut_payments_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          testFiles: 'android_suite_F3_inOut_payments_test.py'
+          CI: ${{ parameters.ci }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+
+  - job: android_suite_F3_inOut_sendMoney_test
+    dependsOn: android_suite_F3_inOut_payments_test
+    timeoutInMinutes: 50
+    cancelTimeoutInMinutes: 10
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      CI: ${{ parameters.ci }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F3_inOut_sendMoney_test'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          testFiles: 'android_suite_F3_inOut_sendMoney_test.py'
+          CI: ${{ parameters.ci }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}

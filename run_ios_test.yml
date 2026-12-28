@@ -1,0 +1,123 @@
+steps:
+  - template: ./run_appium.yml
+    parameters:
+      opencv: ${{ parameters.opencv }}
+  - template: ./run_ios_setup.yml
+    parameters:
+      xcode_Build_IOS: ${{ parameters.xcode_Build_IOS }}
+
+  - task: DownloadBuildArtifacts@0
+    displayName: 'Download Build Artifacts'
+    continueOnError: true
+    inputs:
+      artifactName: drop
+      downloadPath: $(Build.ArtifactStagingDirectory)
+
+  - task: DownloadBuildArtifacts@0
+    displayName: 'Download Build Artifacts'
+    continueOnError: true
+    enabled: false
+    inputs:
+      artifactName: mobilebank_ios_simulator
+      downloadPath: $(Build.ArtifactStagingDirectory)
+
+  - script: |
+      #!/bin/bash
+
+      set -eo pipefail
+
+      pwd
+
+      ls -l $(agent.buildDirectory)/a/drop/output/ReleaseMobileBankApp.xcarchive/Products/Applications/
+
+      ls -l $(agent.buildDirectory)/s/tests/app/
+
+      cp $(agent.buildDirectory)/a/drop/output/ReleaseMobileBankApp.xcarchive/Products/Applications/mobilebank\ QA.ipa $(agent.buildDirectory)/s/tests/app/mobilebank-QA-Candidate.ipa
+
+      ls -l $(agent.buildDirectory)/s/tests/app/
+
+      ls -l
+
+      cd $(agent.buildDirectory)/s/tests/
+
+      pwd
+      #FILEBRANCH=$(find "`pwd`" -type f -name "*_release" -exec basename {} \;)
+      #echo "${FILEBRANCH}"
+      #FILESUITE="Settings Suite/Settings_${FILEBRANCH}"
+      #echo "${FILESUITE}"
+
+      DEVICES=$( xcrun simctl list devices available -j | jq -rc '.[] | .[] | .[] | select(.name | contains( "iPhone 11" )) | .udid ' )
+      echo "${DEVICES:0:36}"
+      echo "${DEVICES:0:36}" > udid.txt
+
+      #open -a Simulator --args -CurrentDeviceUDID ${DEVICES:0:36} -AppleLanguages "(pt-PT)"
+      #sleep 20
+
+      python -m pytest ${{ parameters.testFiles}} ${{ parameters.pytestOpt }}
+    displayName: Run ${{ parameters.name }}
+    continueOnError: true
+    enabled: true
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+
+  - script: |
+      #!/bin/bash
+
+      set -eo pipefail
+
+      cd $(agent.buildDirectory)/s/tests/
+
+      find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+      find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+      find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+      ls -l
+      zip -r Reports-PyBot-iOS Reports
+      ls -l
+    displayName: Zip folder ${{ parameters.name }}
+    continueOnError: true
+    enabled: true
+
+  - template: ./run_send_email_ios.yml
+    parameters:
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+      name: ${{ parameters.name }}
+      branch_execution_ios: ${{ parameters.branch_execution_ios }}
+      run_by_id_ios: ${{ parameters.run_by_id_ios }}
+      run_by_id_enable_ios: ${{ parameters.run_by_id_enable_ios }}
+      branch_name: ${{ parameters.branch_name }}
+
+  #- template: ./run_publish_test_result.yml
+  - template: ./run_save_appium_log.yml
+  - template: ./run_analyse_ios.yml
+    parameters:
+      name: ${{ parameters.name }}
+
+  - script: |
+      #!/bin/bash
+
+      result="$(agent.buildDirectory)/s/tests/test_result.txt"
+
+      echo "$result"
+
+      #check if a file exist
+      if [ -f "$result" ]
+      then
+          echo "One or more testcases failed"
+          exit 1
+      else
+          echo "Tests passed"
+      fi
+    displayName: Tests passed
+    continueOnError: false
+    enabled: true

@@ -1,0 +1,124 @@
+# Xcode
+# Build, test, and archive an Xcode workspace on macOS.
+# Add steps that install certificates, test, sign, and distribute an app, save build artifacts, and more:
+# https://docs.microsoft.com/azure/devops/pipelines/languages/xcode
+
+#
+# WIKI ABOUT PIPELINES : https://devops.example.com/example-org/mobile-bank/_wiki/wikis/mobile-bank.wiki/1/Azure-Pipelines
+#
+# Pipeline name       : mobilebank-iOS-ReleaseCandidate-QA
+# Pipeline link Azure : https://devops.example.com/example-org/mobile-bank/_build?pipelineId=1
+# Pipeline link Git   : https://devops.example.com/example-org/mobile-bank/_git/mobile-bank-ios
+# Target              : (Azure) DistributionService
+
+name: $(Rev:r)
+trigger:
+  batch: true
+  branches:
+    include:
+    - release/*
+    - hotfix/*
+
+pool:
+  vmImage: 'macos-latest'
+
+steps:
+- checkout: self
+  lfs: true
+
+- script: |
+    BRANCH_COMMITS_COUNT=$(git rev-list HEAD --count)
+    TOTAL_COMMITS_COUNT=$(git rev-list --all --count)
+    FORMATED_DATE=$(date +'%F_%H:%M:%S')
+    CHANGELOG_FILENAME="Documents/ReleaseNotes.mdown"
+    PRODUCT_BUILD__RAW=`(cat mobilebank/Configuration/product-version.xcconfig | grep "PRODUCT_BUILD =")`
+    PRODUCT_VERSION_RAW=`(cat mobilebank/Configuration/product-version.xcconfig | grep "PRODUCT_VERSION =")`
+    PRODUCT_BUILD=${PRODUCT_BUILD__RAW/"PRODUCT_BUILD = "/""}
+    PRODUCT_VERSION=${PRODUCT_VERSION_RAW/"PRODUCT_VERSION = "/""}
+    PRODUCT_BUILD_COMPOSED=$BRANCH_COMMITS_COUNT
+    echo "##vso[task.setvariable variable=version_name]${PRODUCT_VERSION}"
+    echo "##vso[task.setvariable variable=version_code]${PRODUCT_BUILD_COMPOSED}"
+    echo "##vso[task.setvariable variable=changelog_filename]${CHANGELOG_FILENAME}"
+  displayName: 'Calculating vars...'
+
+- script: |
+    echo '# VERSION_NAME: ' $VERSION_NAME
+    echo '# VERSION_CODE: ' $VERSION_CODE
+    echo '# ORGANIZATION: ' $ORGANIZATION
+    echo '# PROJECT: ' $(System.TeamProjectId)
+    echo '# BUILD: ' $(Build.BuildId)
+    echo '# CHANGELOG_FILENAME: ' $CHANGELOG_FILENAME
+    echo '# API_TOKEN: ' $API_TOKEN
+    echo '# WIKI_ID: ' $WIKI_ID
+    echo '# WIKI_PATH: ' $WIKI_PATH
+  displayName: 'Pipeline state...'
+
+- task: Bash@3
+  inputs:
+    targetType: 'inline'
+    script: |
+        java -jar AzurePipelines/releasenotesgen.jar --version-name $VERSION_NAME --version-code $VERSION_CODE --organization $ORGANIZATION --project $(System.TeamProjectId) --build $(Build.BuildId) --output-name $CHANGELOG_FILENAME --token $API_TOKEN --wiki-id $WIKI_ID --wiki-path "$WIKI_PATH"
+  displayName: 'Updating WIKI...'
+
+- script: |
+    rm Cartfile
+    rm Cartfile.resolved
+    touch Cartfile
+    make carthage_extract
+    SRCROOT=`pwd`
+    export SRCROOT
+    ${SRCROOT}/mobilebank/Resources/merge-localizables.sh
+  displayName: 'Merge localizables...'
+
+# QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService #
+# QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService #
+# QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService # QA RC DistributionService #
+
+- task: InstallAppleCertificate@2
+  inputs:
+    certSecureFile: 'ExampleBank iOS Distribution.p12'
+    certPwd: '$(IOS_CERTIFICATE_PASSWORD)'
+    keychain: 'temp'
+
+- task: InstallAppleProvisioningProfile@1
+  inputs:
+    provisioningProfileLocation: 'secureFiles'
+    provProfileSecureFile: 'Ad_Hoc__mobilebank.mobileprovision'
+
+- task: InstallAppleProvisioningProfile@1
+  inputs:
+    provisioningProfileLocation: 'secureFiles'
+    provProfileSecureFile: 'Ad_Hoc__mobilebank_notifications.mobileprovision'
+
+- task: Xcode@5
+  inputs:
+    actions: 'archive'
+    xcWorkspacePath: 'mobilebank.xcworkspace'
+    scheme: '$(Scheme)'
+    xcodeVersion: 'specifyPath'
+    xcodeDeveloperDir: '/Applications/Xcode_11.4.app'
+    packageApp: true
+    exportOptions: 'plist'
+    exportOptionsPlist: 'ExportOptions/QA-AdHoc-ExportOptions.plist'
+    signingOption: 'default'
+
+- task: DistributionServiceDistribute@3
+  inputs:
+    serverEndpoint: 'mobilebank DistributionService'
+    appSlug: 'example-org/example-bank-ios'
+    appFile: 'output/$(SDK)/$(Configuration)/$(Scheme).ipa'
+    symbolsDsymFiles: '**/*.dSYM'
+    releaseNotesOption: 'file'
+    releaseNotesFile: 'Documents/ReleaseNotes.mdown'
+    destinationType: 'groups'                                   ## Distribution Service
+    distributionGroupId: '00000000-0000-0000-0000-000000000003' ## For Distribution Service QA apps
+
+variable:
+  api_token: $(AZURE_WIKI_API_TOKEN)
+  Configuration: Release (QA)
+  organization: example-org
+  Scheme: mobilebank QA
+  SDK: iphoneos, iphonesimulator
+  ARCHS: x86_64
+  wiki_id: 00000000-0000-0000-0000-000000000002
+  wiki_path: /Example/Release notes/Testing/

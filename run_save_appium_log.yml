@@ -1,0 +1,36 @@
+steps:
+- task: CopyFiles@2
+  condition: succeededOrFailed()
+  continueOnError: true
+  enabled: true
+  displayName: 'Copy log of Appium'
+  inputs:
+    contents: '**/appium_log.txt'
+    targetFolder: $(Build.ArtifactStagingDirectory)
+
+- task: CopyFiles@2
+  condition: succeededOrFailed()
+  continueOnError: true
+  enabled: true
+  displayName: 'Copy MP4 files'
+  inputs:
+    contents: '**/test_*.mp4'
+    targetFolder: $(Build.ArtifactStagingDirectory)
+
+- task: CopyFiles@2
+  continueOnError: true
+  enabled: true
+  displayName: 'Copy folder reports'
+  inputs:
+    contents: 'tests/Reports/**'
+    targetFolder: $(Build.ArtifactStagingDirectory)
+
+- task: PublishBuildArtifacts@1
+  condition: succeededOrFailed()
+  continueOnError: true
+  enabled: true
+  inputs:
+    pathToPublish: $(Build.ArtifactStagingDirectory)
+    artifactName: Reports
+
+

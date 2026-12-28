@@ -1,0 +1,84 @@
+steps:
+- checkout: self
+  clean: true
+  lfs: true
+  persistCredentials: true
+
+- task: NodeTool@0
+  inputs:
+    versionSpec: '12.x'
+  displayName: Install Node 12.x
+
+- script: npm install -g appium
+  displayName: Install appium
+
+- script: npm install -g opencv4nodejs
+  condition: and(succeeded(), eq('${{ parameters.opencv }}', true))
+  displayName: Install opencv4nodejs
+  continueOnError: true
+  enabled: false
+
+- task: UsePythonVersion@0
+  inputs:
+    versionSpec: '3.8.x'
+
+- script: brew install ffmpeg
+  displayName: Resolve dependencies (Appium server)
+
+- script: |
+    pip install pipenv
+    pipenv lock --clear
+    pipenv install --system
+  displayName: Resolve dependencies (Python)
+
+- script: |
+    git --no-pager log -n1
+    python --version
+    ffmpeg -version
+    appium --version
+    node --version
+  displayName: Check versions
+
+- script: python -m pip install --upgrade pip setuptools wheel
+  continueOnError: true
+  enabled: true
+  displayName: Install tools
+
+- script: pip install -r requirements.txt
+  continueOnError: true
+  enabled: true
+  displayName: Install requirements
+
+- task: Bash@3
+  enabled: true
+  continueOnError: true
+  displayName: 'Create Reports folder'
+  inputs:
+    targetType: 'inline'
+    script: |
+      cd $(agent.buildDirectory)/s/tests/
+      mkdir Reports
+      ls -l
+
+      ls -l $(agent.buildDirectory)/s/tests/app/
+
+- script: |
+    #!/bin/bash
+    nohup appium -a 127.0.0.1 -p 4723 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium_log_4723.txt &
+  displayName: Run Appium in background port 4723
+  continueOnError: true
+  enabled: false
+
+- script: |
+    #!/bin/bash
+    nohup appium -a 127.0.0.1 -p 4724 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium_log_4724.txt &
+  displayName: Run Appium in background port 4724
+  continueOnError: true
+  enabled: false
+
+- script: |
+    #!/bin/bash
+    nohup appium -a 127.0.0.1 -p 4725 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium_log_4725.txt &
+  displayName: Run Appium in background port 4725
+  continueOnError: true
+  enabled: false

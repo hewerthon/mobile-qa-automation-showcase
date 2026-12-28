@@ -1,0 +1,16 @@
+steps:
+- task: PublishTestResults@2
+  #condition: succeededOrFailed()
+  continueOnError: true
+  enabled: false
+  inputs:
+    testResultsFiles: '**/test-*.xml'
+    testRunTitle: ${{ parameters.title }}
+
+- task: PublishCodeCoverageResults@1
+  continueOnError: true
+  enabled: false
+  inputs:
+    codeCoverageTool: Cobertura
+    summaryFileLocation: '$(System.DefaultWorkingDirectory)/**/coverage.xml'
+    reportDirectory: '$(System.DefaultWorkingDirectory)/**/htmlcov'

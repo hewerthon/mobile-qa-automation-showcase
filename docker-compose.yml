@@ -1,0 +1,48 @@
+# Note: It requires docker-compose 1.13.0
+#
+# Usage: docker-compose up -d
+version: "2.2"
+
+services:
+  # Selenium hub
+  selenium_hub:
+    image: selenium/hub:3.14.0-curium
+    ports:
+      - 4444:4444
+
+  real_device:
+    image: appium/appium
+    depends_on:
+      - selenium_hub
+    network_mode: "service:selenium_hub"
+    privileged: true
+    volumes:
+      - ~/.android:/root/.android
+      - $PWD/example/sample_apk:/root/tmp
+    environment:
+      - CONNECT_TO_GRID=true
+      - SELENIUM_HOST=selenium_hub
+      - RELAXED_SECURITY=true
+
+  samsung_galaxy_10_9_0:
+    image: butomo1989/docker-android-x86-9.0
+    privileged: true
+    scale: 1
+    depends_on:
+      - selenium_hub
+      - real_device
+    ports:
+      - 6080:6080
+      - 4723:4723
+      - 5554:5554
+      - 5555:5555
+    volumes:
+      - $PWD/app:/root/tmp/sample_apk
+      - ./video-samsung_galaxy_S10_9_0:/tmp/video
+    environment:
+      - DEVICE=Samsung Galaxy S10
+      - CONNECT_TO_GRID=True
+      - APPIUM=true
+      - SELENIUM_HOST=selenium_hub
+      - AUTO_RECORD=True
+      - MOBILE_WEB_TEST=True

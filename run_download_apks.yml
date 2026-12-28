@@ -1,0 +1,96 @@
+steps:
+- task: PythonScript@0
+  env:
+    DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+  continueOnError: true
+  enabled: true
+  displayName: 'Download APK daily release'
+  inputs:
+    scriptSource: inline
+    script: |
+      import requests
+      import os
+      import json
+
+      print('Beginning file download with requests')
+
+      url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/daily%20releases/releases/latest'
+      headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+      r = requests.get(url, headers=headers)
+      print(r.status_code)
+      objeto = json.loads(r.content)
+      print(objeto['download_url'])
+      print(objeto['version'])
+      print(objeto['id'])
+      print(objeto['short_version'])
+      r1 = requests.get(objeto['download_url'])
+      apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_daily_release.apk'
+      with open(apk_file, 'wb') as f:
+          f.write(r1.content)
+
+      # Retrieve HTTP meta-data
+      print(r1.status_code)
+
+- task: PythonScript@0
+  env:
+    DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+  continueOnError: true
+  enabled: true
+  displayName: 'Download APK candidate release'
+  inputs:
+    scriptSource: inline
+    script: |
+      import requests
+      import os
+      import json
+
+      print('Beginning file download with requests')
+
+      url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/release%20candidate/releases/latest'
+      headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+      r = requests.get(url, headers=headers)
+      print(r.status_code)
+      objeto = json.loads(r.content)
+      print(objeto['download_url'])
+      print(objeto['version'])
+      print(objeto['id'])
+      print(objeto['short_version'])
+      r1 = requests.get(objeto['download_url'])
+      apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_candidate_release.apk'
+      with open(apk_file, 'wb') as f:
+          f.write(r1.content)
+
+      # Retrieve HTTP meta-data
+      print(r1.status_code)
+
+- task: PythonScript@0
+  env:
+    DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+  continueOnError: true
+  enabled: true
+  displayName: 'Download APK by id release'
+  inputs:
+    scriptSource: inline
+    script: |
+      import requests
+      import os
+      import json
+
+      print('Beginning file download with requests')
+
+      url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/${{ parameters.run_by_id }}'
+      headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+      r = requests.get(url, headers=headers)
+      print(r.status_code)
+      objeto = json.loads(r.content)
+      print(objeto['download_url'])
+      print(objeto['version'])
+      print(objeto['id'])
+      print(objeto['short_version'])
+      r1 = requests.get(objeto['download_url'])
+      apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_${{ parameters.branch_execution_android }}_id_release.apk'
+      with open(apk_file, 'wb') as f:
+          f.write(r1.content)
+
+      # Retrieve HTTP meta-data
+      print(r1.status_code)

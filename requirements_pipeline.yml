@@ -1,0 +1,212 @@
+jobs:
+  - job: ios_suite_F2_onboarding_test
+    condition: and(always(), eq( '${{ parameters.enable_ios_onboarding }}' , true))
+    timeoutInMinutes: 30
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - checkout: self
+      - checkout: mobilebank-ios
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F2_onboarding_test'
+          testFiles: 'ios_suite_F2_onboarding_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}
+          branch_execution_ios: ${{ parameters.branch_execution_ios }}
+          run_by_id_ios: ${{ parameters.run_by_id_ios }}
+          run_by_id_enable_ios: ${{ parameters.run_by_id_enable_ios }}
+          branch_name: ${{ parameters.branch_name }}
+
+  - job: android_suite_F2_onboarding_test
+    dependsOn: ios_suite_F2_onboarding_test
+    condition: and(always(), eq( '${{ parameters.enable_android_onboarding }}' , true))
+    timeoutInMinutes: 60
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F2_onboarding_test'
+          testFiles: 'android_suite_F2_onboarding_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          #CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOS_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          branch_execution_android: ${{ parameters.branch_execution_android }}
+          run_by_id: ${{ parameters.run_by_id }}
+          run_by_id_enable: ${{ parameters.run_by_id_enable }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}
+
+  - job: ios_suite_F7_settings_part1_test
+    dependsOn: android_suite_F2_onboarding_test
+    condition: and(always(), eq( '${{ parameters.enable_ios_settings }}' , true))
+    timeoutInMinutes: 45
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - checkout: self
+      - checkout: mobilebank-ios
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F7_settings_part1_test'
+          testFiles: 'ios_suite_F7_settings_part1_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          #CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}
+          branch_execution_ios: ${{ parameters.branch_execution_ios }}
+          run_by_id_ios: ${{ parameters.run_by_id_ios }}
+          run_by_id_enable_ios: ${{ parameters.run_by_id_enable_ios }}
+          branch_name: ${{ parameters.branch_name }}
+
+  - job: android_suite_F3_inOut_payments_test
+    dependsOn: ios_suite_F7_settings_part2_test
+    condition: and(always(), eq( '${{ parameters.enable_android_in_out }}' , true))
+    timeoutInMinutes: 45
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F3_inOut_payments_test'
+          testFiles: 'android_suite_F3_inOut_payments_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          #CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          branch_execution_android: ${{ parameters.branch_execution_android }}
+          run_by_id: ${{ parameters.run_by_id }}
+          run_by_id_enable: ${{ parameters.run_by_id_enable }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}
+
+  - job: ios_suite_F7_settings_part2_test
+    dependsOn: android_suite_F2_onboarding_test
+    condition: and(always(), eq( '${{ parameters.enable_ios_settings_part2 }}' , true))
+    timeoutInMinutes: 45
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - checkout: self
+      - checkout: mobilebank-ios
+      - template: ./run_ios_test.yml
+        parameters:
+          name: 'ios_suite_F7_settings_part2_test'
+          testFiles: 'ios_suite_F7_settings_part2_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          #CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}
+          branch_execution_ios: ${{ parameters.branch_execution_ios }}
+          run_by_id_ios: ${{ parameters.run_by_id_ios }}
+          run_by_id_enable_ios: ${{ parameters.run_by_id_enable_ios }}
+          branch_name: ${{ parameters.branch_name }}
+
+  - job: android_suite_F7_settings_test
+    dependsOn: android_suite_F3_inOut_payments_test
+    condition: and(always(), eq( '${{ parameters.enable_android_settings }}' , true))
+    timeoutInMinutes: 40
+    cancelTimeoutInMinutes: 5
+    continueOnError: true
+    strategy:
+      maxParallel: 1
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      #CI: ${{ parameters.ci }}
+      send_report_by_emails: ${{ parameters.send_report_by_emails }}
+      emails: ${{ parameters.emails }}
+    steps:
+      - template: ./run_android_test.yml
+        parameters:
+          name: 'android_suite_F7_settings_test'
+          testFiles: 'android_suite_F7_settings_test.py'
+          vmImage: ${{ parameters.vmImage }}
+          pytestOpt: ${{ parameters.pytestOpt }}
+          pytestOptAndroid: ${{ parameters.pytestOptAndroid }}
+          #CI: ${{ parameters.ci }}
+          send_report_by_emails: ${{ parameters.send_report_by_emails }}
+          emails: ${{ parameters.emails }}
+          xcode_Build_IOSForIOS: ${{ parameters.xcode_Build_IOSForIOS }}
+          androidSdkVer: ${{ parameters.androidSdkVer }}
+          androidVersion: ${{ parameters.androidVersion }}
+          branch_execution_android: ${{ parameters.branch_execution_android }}
+          run_by_id: ${{ parameters.run_by_id }}
+          run_by_id_enable: ${{ parameters.run_by_id_enable }}
+          #run_platform_android: ${{ parameters.run_platform_android }}
+          #run_platform_ios: ${{ parameters.run_platform_ios }}

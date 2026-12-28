@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+.idea/
+**/__pycache__/
+**/Reports/
+**/Analytics/

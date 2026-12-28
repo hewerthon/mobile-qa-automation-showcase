@@ -1,0 +1,953 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+# 'ubuntu-latest' or 'windows-latest' or 'macOS-latest'
+
+#trigger:
+#- master
+#- develop
+#- daily
+#- candidate
+#- candidate_release
+
+schedules:
+- cron: "10 7 * * *"
+  displayName: Testing candidate prod release 
+  branches:
+    include:
+      - candidate_prod_release
+  always: true
+
+- cron: "30 4 * * *"
+  displayName: Testing daily release 
+  branches:
+    include:
+      - daily
+  always: true
+
+- cron: "10 1 * * *"
+  displayName: Testing candidate release 
+  branches:
+    include:
+      - candidate
+  always: true
+
+# Set variables once
+variables:
+  configuration: debug
+  platform: x64
+  BRANCH_EXECUTE: candidade
+
+#parameters:
+#  vmImage: 'macOS-10.14'
+#  pytestOpt: '--doctest-modules --junitxml=junit/test-results.xml --cov=com --cov-report=xml --cov-report=html'
+#  androidSdkVer: 28
+#  xcodeForIOS: 11.3
+#  CI: true
+#  releaseDaily: 'daily%20releases'
+#  releaseCandidate: 'release%20candidate'
+#  releaseId: '1'
+  
+jobs:
+- job: Suites_iOS
+  timeoutInMinutes: 160
+  cancelTimeoutInMinutes: 10
+  displayName: Job to run suites iOS
+  continueOnError: true
+  strategy:
+    maxParallel: 1
+  pool:
+    vmImage: 'macOS-latest'
+
+  steps:
+  - checkout: self
+    clean: true
+    lfs: true
+
+  - task: UsePythonVersion@0
+    enabled: true
+    continueOnError: true
+    inputs:
+      versionSpec: '3.8.2'
+
+  - script: brew --version
+    enabled: true
+    continueOnError: true
+    displayName: 'Check brew version'
+
+  - task: CmdLine@2
+    enabled: false
+    continueOnError: true
+    displayName: 'Add $JAVA_HOME/bin to your PATH environment'
+    inputs:
+      script: 'export PATH=$PATH:$JAVA_HOME/bin'
+
+  - task: CmdLine@2
+    enabled: false
+    continueOnError: true
+    displayName: 'Source bash_prodile'
+    inputs:
+      script: 'source ~/.bash'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: false
+    displayName: 'Cat bash_profile'
+    inputs:
+      script: 'cat ~/.bash'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: false
+    displayName: 'Install lib ffmpeg'
+    inputs:
+      script: 'brew install ffmpeg'
+
+  - task: UseNode@1
+    continueOnError: true
+    enabled: true
+    displayName: 'Install node'
+    inputs:
+      checkLatest: true
+
+  - script: node --version
+    continueOnError: true
+    enabled: true
+    displayName: 'Check node version'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Install Appium'
+    inputs:
+      script: 'npm install -g appium'
+
+  - script: npm install -g appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Install appium doctor'
+
+  - script: /usr/bin/xcodebuild -version
+    continueOnError: true
+    enabled: true
+    displayName: 'Check xcode version'
+
+  - script: brew install ios-deploy
+    continueOnError: true
+    enabled: true
+    displayName: 'Install ios-deploy'
+
+  - script: brew install ios-webkit-debug-proxy
+    continueOnError: true
+    enabled: true
+    displayName: 'Install ios-webkit-debug-proxy'
+
+  - script: python -m pip install --upgrade pip setuptools wheel
+    continueOnError: true
+    enabled: true
+    displayName: 'Install tools'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Check folder'
+    inputs:
+      targetType: 'inline'
+      script: |
+        ls -l
+
+  - script: pip install -r requirements.txt
+    continueOnError: true
+    enabled: true
+    displayName: 'Install requirements'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Create Reports folder'
+    inputs:
+      targetType: 'inline'
+      script: |
+        cd $(agent.buildDirectory)/s/tests/
+        mkdir Reports
+        ls -l
+
+        ls -l $(agent.buildDirectory)/s/tests/app/
+
+  - script: appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Check appium doctor'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4723 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium-log-4723-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4723'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4724 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium_log_4724_$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4724'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4725 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium_log_4725_$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4725'
+
+  # Suite - F2-Onboarding iOS
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Run F2 - Onboarding iOS'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+        cd $(agent.buildDirectory)/s/tests/
+        pwd
+        FILEBRANCH=$(find "`pwd`" -type f -name "*_release" -exec basename {} \;)
+        echo "${FILEBRANCH}"
+        FILESUITE="Settings Suite/Settings_${FILEBRANCH}"
+        echo "${FILESUITE}"
+        DEVICES=$( xcrun simctl list devices available -j | jq -rc '.[] | .[] | .[] | select(.name | contains( "iPhone 11" )) | .udid ' )
+        echo "${DEVICES:0:36}"
+        echo "${DEVICES:0:36}" > udid.txt
+        #open -a Simulator --args -CurrentDeviceUDID ${DEVICES:0:36} -AppleLanguages "(pt-PT)"
+        #sleep 20
+
+        py.test $(agent.buildDirectory)/s/tests/ios_suite_F2_onboarding_test.py -v -s --device ios --no_reset_app true --html=$(agent.buildDirectory)/s/tests/Reports/ios-report-onboarding.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-iOS Reports
+        ls -l
+
+  # Suite - F7-Settings iOS
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Run F7-Settings iOS'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+        cd $(agent.buildDirectory)/s/tests/
+        pwd
+        FILEBRANCH=$(find "`pwd`" -type f -name "*_release" -exec basename {} \;)
+        echo "${FILEBRANCH}"
+        FILESUITE="Settings Suite/Settings_${FILEBRANCH}"
+        echo "${FILESUITE}"
+        DEVICES=$( xcrun simctl list devices available -j | jq -rc '.[] | .[] | .[] | select(.name | contains( "iPhone 11" )) | .udid ' )
+        echo "${DEVICES:0:36}"
+        echo "${DEVICES:0:36}" > udid.txt
+        #open -a Simulator --args -CurrentDeviceUDID ${DEVICES:0:36} -AppleLanguages "(pt-PT)"
+        #sleep 20
+        py.test $(agent.buildDirectory)/s/tests/ios_suite_F7_settings_test.py -v -s --device ios --no_reset_app true --html=$(agent.buildDirectory)/s/tests/Reports/ios-report-settings.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-iOS Reports
+        ls -l
+
+
+  # Suite - F3-In & Out iOS
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Run F3-In & Out iOS'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+        cd $(agent.buildDirectory)/s/tests/
+        pwd
+        FILEBRANCH=$(find "`pwd`" -type f -name "*_release" -exec basename {} \;)
+        echo "${FILEBRANCH}"
+        FILESUITE="Settings Suite/Settings_${FILEBRANCH}"
+        echo "${FILESUITE}"
+        DEVICES=$( xcrun simctl list devices available -j | jq -rc '.[] | .[] | .[] | select(.name | contains( "iPhone 11" )) | .udid ' )
+        echo "${DEVICES:0:36}"
+        echo "${DEVICES:0:36}" > udid.txt
+        #open -a Simulator --args -CurrentDeviceUDID ${DEVICES:0:36} -AppleLanguages "(pt-PT)"
+        #sleep 20
+        py.test $(agent.buildDirectory)/s/tests/ios_suite_F3_inOut_test.py -v -s --device ios --no_reset_app true --html=$(agent.buildDirectory)/s/tests/Reports/ios-report-inout.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-iOS Reports
+        ls -l
+
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      SMTP_PASSWORD: $(SMTP_PASSWORD)
+      SMTP_SENDER_EMAIL: $(SMTP_SENDER_EMAIL)
+      REPORT_BCC_EMAIL: $(REPORT_BCC_EMAIL)
+      REPORT_CONTACTS_EMAILS: $(REPORT_CONTACTS_EMAILS)
+    continueOnError: true
+    enabled: true
+    displayName: 'Send report by email '
+    inputs:
+      scriptSource: inline
+      script: |
+        import email, smtplib, ssl, csv
+        from email import encoders
+        from email.mime.base import MIMEBase
+        from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
+        import requests
+        import json
+        import os
+        import zipfile
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-ios/releases/'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        print("Status Code:",r.status_code)
+        objeto = json.loads(r.content)
+        print("ID Build:", objeto[1]['id'])
+        print("Build Number: " + objeto[1]['version'])
+        print("Version Build: " + objeto[1]['short_version'])
+        print("Uploaded date: "+ objeto[1]['uploaded_at'])
+
+        subject = "iOS Report PyBot daily build version " + objeto[1]['short_version']
+        body = "Result of test in attachments \n\n Release build: " + objeto[1]['short_version']
+        sender_email = os.environ["SMTP_SENDER_EMAIL"]
+        receiver_email = os.environ["REPORT_BCC_EMAIL"]
+        bcc_email = os.environ["REPORT_BCC_EMAIL"]
+        password = os.environ["SMTP_PASSWORD"]
+
+        currentDirectory = os.getcwd()
+        print(currentDirectory)
+        #with open(currentDirectory+"/tests/Reports/ios-report-inout.html", "r") as file:
+        #    html = file.read()
+
+        #with open(currentDirectory+"/tests/Reports/ios-report-onboarding.html", "r") as file:
+        #    html_onboarding = file.read()
+
+        # Create a multipart message and set headers
+        message = MIMEMultipart()
+        message["From"] = sender_email
+        message["To"] = receiver_email
+        message["Subject"] = subject
+        message["Bcc"] = bcc_email # Recommended for mass emails
+
+        # Add body to email
+        message.attach(MIMEText(body, "plain"))
+        #message.attach(MIMEText(html, "html"))
+        #message.attach(MIMEText(html_onboarding, "html"))
+
+        for entry in os.scandir('.'):
+            if entry.is_file():
+                print(entry.name)
+
+        filename = currentDirectory+"/tests/Reports-PyBot-iOS.zip"  # In same directory as script
+
+        # Open PDF file in binary mode
+        with open(filename, "rb") as attachment:
+            # Add file as application/octet-stream
+            # Email client can usually download this automatically as attachment
+            part = MIMEBase("application", "octet-stream")
+            part.set_payload(attachment.read())
+
+        # Encode file in ASCII characters to send by email
+        encoders.encode_base64(part)
+
+        # Add header as key/value pair to attachment part
+        part.add_header(
+            "Content-Disposition",
+            f"attachment; filename={'Reports-PyBot-iOS.zip'}",
+        )
+
+        # Add attachment to message and convert message to string
+        message.attach(part)
+        text = message.as_string()
+
+        try:
+            smtpObj = smtplib.SMTP('smtp.example.com', 587)
+        except Exception as e:
+            print(e)
+            smtpObj = smtplib.SMTP_SSL('smtp.example.com', 465)
+        #type(smtpObj)
+        smtpObj.ehlo()
+        smtpObj.starttls()
+        smtpObj.login(sender_email, password)
+        #reader = csv.reader(file)
+        #next(reader)  # Skip header row
+        for email in [item.strip() for item in os.environ["REPORT_CONTACTS_EMAILS"].split(",") if item.strip()]:
+            smtpObj.sendmail(
+                sender_email,
+                email,
+                text
+            )
+
+        smtpObj.quit()
+        pass
+
+  - task: CopyFiles@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Copy folder reports'
+    inputs:
+      contents: 'tests/Reports/**'
+      targetFolder: $(Build.ArtifactStagingDirectory)
+
+  - task: PublishBuildArtifacts@1
+    continueOnError: true
+    enabled: true
+    displayName: 'Publish Artifacts'
+    inputs:
+      pathToPublish: $(Build.ArtifactStagingDirectory)
+      artifactName: iOS_login
+
+# ========================
+# Start Job to run suites Android
+# ========================
+
+- job: Suites_Android
+  timeoutInMinutes: 120
+  cancelTimeoutInMinutes: 10
+  displayName: Job to run suites Android
+  continueOnError: true
+  strategy:
+    maxParallel: 1
+  pool:
+    vmImage: 'macOS-latest'
+
+  steps:
+  - checkout: self
+    clean: true
+    lfs: true
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.8.2'
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '12.x'
+    displayName: Install Node 12.x
+
+  - script: npm install -g appium@beta
+    displayName: 'Install appium'
+    continueOnError: true
+    enabled: true
+
+  - script: node --version
+    continueOnError: true
+    enabled: true
+    displayName: 'Check node version'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: false
+    displayName: 'Install lib ffmpeg'
+    inputs:
+      script: 'brew install ffmpeg'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Install Appium Client'
+    inputs:
+      script: 'npm install -g wd'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Which Appium'
+    inputs:
+      script: 'which appium'
+
+  - script: npm install -g appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Install appium doctor'
+
+  - script: python -m pip install --upgrade pip setuptools wheel
+    continueOnError: true
+    enabled: true
+    displayName: 'Install tools'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Check folder'
+    inputs:
+      targetType: 'inline'
+      script: |
+        ls -l
+
+  - script: pip install -r requirements.txt
+    continueOnError: true
+    enabled: true
+    displayName: 'Install requirements'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Create Reports folder'
+    inputs:
+      targetType: 'inline'
+      script: |
+        cd $(agent.buildDirectory)/s/tests/
+        mkdir Reports
+        ls -l
+
+  - script: appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Check appium doctor'
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK candidate prod release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/1'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        print(r.status_code)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        print(objeto['version'])
+        print(objeto['id'])
+        print(objeto['short_version'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_candidate_prod_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r1.status_code)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK candidate release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        #url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/release%20candidate/releases/latest'
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/1'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        print(r.status_code)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        print(objeto['version'])
+        print(objeto['id'])
+        print(objeto['short_version'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_candidate_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r1.status_code)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK daily release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/daily%20releases/releases/latest'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        print(r.status_code)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        print(objeto['version'])
+        print(objeto['id'])
+        print(objeto['short_version'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/tests/app/app_qa_daily_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r1.status_code)
+
+  - script: ls -l $(agent.buildDirectory)/s/tests/app/
+    continueOnError: true
+    enabled: true
+    displayName: 'Check files in app folder'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4723 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium-log-4723-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4723'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4724 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium-log-4724-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4724'
+
+  - script: |
+      #!/bin/bash
+      nohup appium -a 127.0.0.1 -p 4725 --relaxed-security > $(agent.buildDirectory)/s/tests/Reports/appium-log-4725-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4725'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Install and Start emuladors Android 10 SDK 29 in language PT-PT'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/usr/bin/env bash
+
+        # Install AVD files - Download images-29
+        echo "y" | $ANDROID_HOME/tools/bin/sdkmanager --install 'system-images;android-29;google_apis;x86'
+
+        # Create emulator 5554, 5556, 5558 and 5560
+        echo "no" | $ANDROID_HOME/tools/bin/avdmanager create avd -n emulator-5554 -k 'system-images;android-29;google_apis;x86' --force --device "Nexus 6P"
+        #echo "no" | $ANDROID_HOME/tools/bin/avdmanager create avd -n emulator-5556 -k 'system-images;android-29;google_apis;x86' --force --device "Nexus 6P"
+        #echo "no" | $ANDROID_HOME/tools/bin/avdmanager create avd -n emulator-5558 -k 'system-images;android-29;google_apis;x86' --force --device "Nexus 6P"
+
+        echo "\n Device name "
+        $ANDROID_HOME/emulator/emulator -list-avds
+          
+        echo "Starting emulator "
+        
+        # Start emulator 5554
+        nohup $ANDROID_HOME/emulator/emulator -avd emulator-5554 -no-boot-anim -no-snapshot > $(agent.buildDirectory)/s/tests/Reports/android-log-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+        $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '\r') ]]; do sleep 1; done; input keyevent 82'
+
+        #> $(agent.buildDirectory)/s/tests/Reports/android-log-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+
+        # Set language pt-PT in first emulator opened
+        $ANDROID_HOME/platform-tools/adb shell "su 0 setprop persist.sys.locale pt-PT";adb shell "su 0 setprop persist.sys.country PT";adb shell "su 0 setprop ctl.restart zygote"
+        sleep 90
+
+        # List devices open
+        #$ANDROID_HOME/platform-tools/adb devices
+        
+        # Start emulator 5556
+        #nohup $ANDROID_HOME/emulator/emulator -avd emulator-5556 -no-boot-anim -no-snapshot > /dev/null 2>&1 &
+        #$ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '\r') ]]; do sleep 1; done; input keyevent 82'
+        #sleep 60
+
+        # Set language pt-PT in emulator 5556
+        #$ANDROID_HOME/platform-tools/adb -s emulator-5556 shell "su 0 setprop persist.sys.locale pt-PT";adb -s emulator-5556 shell "su 0 setprop persist.sys.country PT";adb -s emulator-5556 shell "su 0 setprop ctl.restart zygote"
+        #sleep 60
+
+        # List devices open
+        $ANDROID_HOME/platform-tools/adb devices -l
+
+        $ANDROID_HOME/platform-tools/adb -s emulator-5554 shell getprop ro.build.version.release
+
+        $ANDROID_HOME/platform-tools/adb -s emulator-5554 shell getprop ro.build.version.sdk
+
+        cd $(agent.buildDirectory)/s/tests/app/
+        
+        $ANDROID_HOME/platform-tools/adb install app_qa_candidate_release.apk
+        
+        $ANDROID_HOME/platform-tools/adb shell monkey -p com.example.mobilebank -c android.intent.category.LAUNCHER 1
+
+        echo "Emulator started"
+
+  # Suite - F2-Onbarding
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: false
+    continueOnError: true
+    displayName: 'Run F2-Onbarding Android'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+
+        cd $(agent.buildDirectory)/s/tests
+
+        py.test $(agent.buildDirectory)/s/tests/android_suite_F2_onboarding_test.py -v -s --device android --no_reset_app false --html=$(agent.buildDirectory)/s/tests/Reports/android-report-onboarding.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-Android Reports
+        ls -l
+
+  # Suite - F3-In & Out
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Run F3-In & Out Android'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+
+        cd $(agent.buildDirectory)/s/tests
+
+        py.test $(agent.buildDirectory)/s/tests/android_suite_F3_inOut_test.py -v -s --device android --no_reset_app false --html=$(agent.buildDirectory)/s/tests/Reports/android-report-inout.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-Android Reports
+        ls -l
+ 
+  # Suite - F7-Settings
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: false
+    continueOnError: true
+    displayName: 'Run F7-Settings'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/bin/bash
+
+        cd $(agent.buildDirectory)/s/tests
+
+        py.test $(agent.buildDirectory)/s/tests/android_suite_F7_settings_test.py -v -s --device android --no_reset_app false --html=$(agent.buildDirectory)/s/tests/Reports/android-report-settings.html --self-contained-html
+
+        find . -type f -name "*.png" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.log" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+        find . -type f -name "*.mp4" -exec mv "{}" $(agent.buildDirectory)/s/tests/Reports/ \;
+
+        ls -l
+        zip -r Reports-PyBot-Android Reports
+        ls -l
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      SMTP_PASSWORD: $(SMTP_PASSWORD)
+      SMTP_SENDER_EMAIL: $(SMTP_SENDER_EMAIL)
+      REPORT_BCC_EMAIL: $(REPORT_BCC_EMAIL)
+      REPORT_CONTACTS_EMAILS: $(REPORT_CONTACTS_EMAILS)
+    continueOnError: true
+    enabled: true
+    displayName: 'Send report by email '
+    inputs:
+      scriptSource: inline
+      script: |
+        import email, smtplib, ssl, csv
+        from email import encoders
+        from email.mime.base import MIMEBase
+        from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
+        import requests
+        import json
+        import os
+        import zipfile
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/release%20candidate/releases/latest'
+        #url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/1'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        print("Status Code:",r.status_code)
+        objeto = json.loads(r.content)
+        print("URL: "+objeto['download_url'])
+        print("Build Number: "+objeto['version'])
+        print("ID Build:", objeto['id'])
+        print("Version Build: "+objeto['short_version'])
+
+        currentDirectory = os.getcwd()
+        print(currentDirectory)
+
+        #with open(currentDirectory+"/tests/Reports/android-report-inout.html", "r") as file:
+        #    html = file.read()
+
+        #with open(currentDirectory+"/tests/Reports/android-report-onboarding.html", "r") as file:
+        #    html_onboarding = file.read()
+
+        subject = "Android Report PyBot build version " + objeto['short_version']
+        body = "Result of test in attachments \n\n Build Version: " + objeto['short_version']
+        sender_email = os.environ["SMTP_SENDER_EMAIL"]
+        receiver_email = os.environ["REPORT_BCC_EMAIL"]
+        bcc_email = os.environ["REPORT_BCC_EMAIL"]
+        password = os.environ["SMTP_PASSWORD"]
+
+        # Create a multipart message and set headers
+        message = MIMEMultipart()
+        message["From"] = sender_email
+        message["To"] = receiver_email
+        message["Subject"] = subject
+        message["Bcc"] = bcc_email # Recommended for mass emails
+
+        # Add body to email
+        message.attach(MIMEText(body, "plain"))
+        #message.attach(MIMEText(html, "html"))
+        #message.attach(MIMEText(html_onboarding, "html"))
+
+        for entry in os.scandir('.'):
+            if entry.is_file():
+                print(entry.name)
+
+        filename = currentDirectory+"/tests/Reports-PyBot-Android.zip"  # In same directory as script
+
+        # Open ZIP file in binary mode
+        with open(filename, "rb") as attachment:
+            # Add file as application/octet-stream
+            # Email client can usually download this automatically as attachment
+            part = MIMEBase("application", "octet-stream")
+            part.set_payload(attachment.read())
+
+        # Encode file in ASCII characters to send by email
+        encoders.encode_base64(part)
+
+        # Add header as key/value pair to attachment part
+        part.add_header(
+            "Content-Disposition",
+            f"attachment; filename={'Reports-PyBot-Android.zip'}",
+        )
+
+        # Add attachment to message and convert message to string
+        message.attach(part)
+        text = message.as_string()
+
+        try:
+            smtpObj = smtplib.SMTP('smtp.example.com', 587)
+        except Exception as e:
+            print(e)
+            smtpObj = smtplib.SMTP_SSL('smtp.example.com', 465)
+        smtpObj.ehlo()
+        smtpObj.starttls()
+        smtpObj.login(sender_email, password)
+        for email in [item.strip() for item in os.environ["REPORT_CONTACTS_EMAILS"].split(",") if item.strip()]:
+            smtpObj.sendmail(
+                sender_email,
+                email,
+                text
+            )
+
+        smtpObj.quit()
+        pass
+
+  - task: CopyFiles@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Copy folder reports'
+    inputs:
+      contents: 'tests/Reports/**'
+      targetFolder: $(Build.ArtifactStagingDirectory)
+
+  - task: PublishBuildArtifacts@1
+    continueOnError: true
+    enabled: true
+    displayName: 'Publish Artifacts'
+    inputs:
+      pathToPublish: $(Build.ArtifactStagingDirectory)
+      artifactName: Android_login

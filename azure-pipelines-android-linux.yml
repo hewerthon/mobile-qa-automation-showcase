@@ -1,0 +1,313 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+#trigger:
+#- master
+#- develop
+#- daily
+#- candidate
+#- candidate_release
+
+schedules:
+- cron: "10 7 * * *"
+  displayName: Testing candidate prod release 
+  branches:
+    include:
+      - candidate_prod_release
+  always: true
+
+- cron: "30 4 * * *"
+  displayName: Testing daily release 
+  branches:
+    include:
+      - daily
+  always: true
+
+- cron: "10 1 * * *"
+  displayName: Testing candidate release 
+  branches:
+    include:
+      - candidate
+  always: true
+
+# Set variables once
+variables:
+  configuration: debug
+  platform: x64
+  BRANCH_EXECUTE: candidade
+
+jobs:
+- job: Login_Android
+  timeoutInMinutes: 120
+  cancelTimeoutInMinutes: 10
+  displayName: Job for run 1-Login Android
+  continueOnError: true
+  strategy:
+    maxParallel: 1
+  pool:
+    vmImage: 'ubuntu-latest'
+
+  steps:
+  - checkout: self
+    clean: true
+    lfs: true
+
+  - task: UsePythonVersion@0
+    continueOnError: true
+    enabled: true
+    inputs:
+      versionSpec: '3.8.2'
+
+  - task: UseNode@1
+    continueOnError: true
+    enabled: true
+    displayName: 'Install node'
+    inputs:
+      checkLatest: true
+
+  - script: node --version
+    continueOnError: true
+    enabled: true
+    displayName: 'Check node version'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Add $JAVA_HOME/bin to your PATH environment'
+    inputs:
+      script: 'export PATH=$PATH:$JAVA_HOME/bin'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Install Appium'
+    inputs:
+      script: 'npm install -g appium'
+
+  - task: CmdLine@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Which Appium'
+    inputs:
+      script: 'which appium'
+
+  - script: npm install -g appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Install appium doctor'
+
+  - script: python -m pip install --upgrade pip setuptools wheel
+    continueOnError: true
+    enabled: true
+    displayName: 'Install tools'
+
+  - script: pip install -r requirements.txt
+    continueOnError: true
+    enabled: true
+    displayName: 'Install requirements'
+
+  - script: mkdir Reports
+    continueOnError: true
+    enabled: true
+    displayName: 'Create Reports folder'
+
+  - script: appium-doctor
+    continueOnError: true
+    enabled: true
+    displayName: 'Check appium doctor'
+
+  - script: ls -l /usr/local/lib/android/sdk/tools/
+    continueOnError: true
+    enabled: false
+    displayName: 'Check sdk folder'
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK candidate prod release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/1'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/app/app_qa_candidate_prod_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK candidate release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/release%20candidate/releases/latest'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/app/app_qa_candidate_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    continueOnError: true
+    enabled: true
+    displayName: 'Download APK daily release'
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import os
+        import json
+
+        print('Beginning file download with requests')
+
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/daily%20releases/releases/latest'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = '$(agent.buildDirectory)/s/app/app_qa_daily_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - script: ls -l $(agent.buildDirectory)/s/app/
+    continueOnError: true
+    enabled: true
+    displayName: 'Check files in app folder'
+
+  - script: appium -a 127.0.0.1 -p 4747 --relaxed-security > $(agent.buildDirectory)/s/Reports/appium_log-$(date "+%Y-%m-%d-%H-%M-%S").txt 2>&1 &
+    continueOnError: true
+    enabled: true
+    displayName: 'Start appium port 4747'
+
+  - task: Bash@3
+    enabled: true
+    continueOnError: true
+    displayName: 'Install and Start emuladors emulator-5554, emulator-5556, emulator-5558 and emulator-5560 Android 10 SDK 29 in language PT-PT'
+    inputs:
+      targetType: 'inline'
+      script: |
+        #!/usr/bin/env bash
+
+        ls -l $ANDROID_HOME/platform-tools/
+
+        cd $(agent.buildDirectory)/s/sdk
+        unzip sdk-tools-linux-3859397.zip
+
+        # Install AVD files - Download images-29
+        echo "y" | $(agent.buildDirectory)/s/sdk/tools/bin/sdkmanager --install 'system-images;android-29;google_apis;x86'
+
+        # Create emulator 5554, 5556, 5558 and 5560
+        echo "no" | $(agent.buildDirectory)/s/sdk/tools/bin/avdmanager create avd -n emulator-5562 -k 'system-images;android-29;google_apis;x86' --force --device "Nexus 6P"
+
+        echo "Device names:"
+        $(agent.buildDirectory)/s/sdk/tools/emulator -list-avds
+
+        echo "Starting emulator "
+
+        # Start emulator 5554
+        nohup $(agent.buildDirectory)/s/sdk/tools/emulator -avd emulator-5554 -no-boot-anim -no-snapshot > $(agent.buildDirectory)/s/Reports/android_log.txt 2>&1 &
+        $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed | tr -d '\r') ]]; do sleep 1; done; input keyevent 82'
+
+        # Set language pt-PT in first emulator opened
+        $ANDROID_HOME/platform-tools/adb shell "su 0 setprop persist.sys.locale pt-PT";adb shell "su 0 setprop persist.sys.country PT";adb shell "su 0 setprop ctl.restart zygote"
+        #sleep 60
+
+        # List devices open
+        #$ANDROID_HOME/platform-tools/adb devices
+
+        # Set language pt-PT in emulator 5556
+        #$ANDROID_HOME/platform-tools/adb -s emulator-5556 shell "su 0 setprop persist.sys.locale pt-PT";adb -s emulator-5556 shell "su 0 setprop persist.sys.country PT";adb -s emulator-5556 shell "su 0 setprop ctl.restart zygote"
+
+        echo "Emulator started"
+
+  # Suite - 1-Login
+  - task: Bash@3
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Run F1-1-Login Android'
+    inputs:
+      targetType: 'inline'
+      script: |
+            #!/bin/bash
+
+            FILEBRANCH=$(find "`pwd`" -type f -name "*_release" -exec basename {} \;)
+            echo "$FILEBRANCH"
+
+            FILESUITE="Goals Suite/Goals_${FILEBRANCH}"
+            echo "${FILESUITE}"
+
+            cd $(agent.buildDirectory)/s/tests
+
+            py.test login_android_test.py -v -s --device android --html=$(agent.buildDirectory)/s/Reports/android-report.html
+
+  - task: CopyFiles@2
+    continueOnError: true
+    enabled: true
+    displayName: 'Copy folder reports'
+    inputs:
+      contents: 'Reports/**'
+      targetFolder: $(Build.ArtifactStagingDirectory)
+
+  - task: PublishBuildArtifacts@1
+    continueOnError: true
+    enabled: true
+    displayName: 'Publish Artifacts'
+    inputs:
+      pathToPublish: $(Build.ArtifactStagingDirectory)
+      artifactName: Android_login
+

@@ -1,0 +1,297 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+#trigger:
+#- master
+#- develop
+#- daily
+#- candidate
+#- candidate_release
+
+schedules:
+- cron: "10 7 * * *"
+  displayName: Testing candidate prod release 
+  branches:
+    include:
+      - candidate_prod_release
+  always: true
+
+- cron: "30 4 * * *"
+  displayName: Testing daily release 
+  branches:
+    include:
+      - daily
+  always: true
+
+- cron: "10 1 * * *"
+  displayName: Testing candidate release 
+  branches:
+    include:
+      - candidate
+  always: true
+
+# Set variables once
+variables:
+  configuration: debug
+  platform: x64
+  BRANCH_EXECUTE: candidade
+
+jobs:
+- job: Login_iOS
+  timeoutInMinutes: 160
+  cancelTimeoutInMinutes: 10
+  displayName: Job for run 1-Login Android
+  continueOnError: true
+  strategy:
+    maxParallel: 1
+  pool:
+    vmImage: 'windows-latest'
+
+  steps:
+  - checkout: self
+    clean: true
+    lfs: true
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.x'
+
+  - task: CmdLine@2
+    displayName: 'Install chocolatey'
+    enabled: true
+    continueOnError: true
+    inputs:
+      script: |
+        choco --version
+
+  - task: CmdLine@2
+    displayName: 'Install ffmepg'
+    enabled: true
+    continueOnError: true
+    inputs:
+      script: |
+        choco install ffmpeg
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '12.x'
+    displayName: Install Node 12.x
+
+  - script: npm install -g appium@beta
+    displayName: 'Install appium'
+    continueOnError: true
+    enabled: true
+
+  - script: npm install -g appium-doctor
+    displayName: 'Install appium doctor'
+    continueOnError: true
+    enabled: true
+
+  - script: python -m pip install --upgrade pip setuptools wheel
+    displayName: 'Install tools'
+    continueOnError: true
+    enabled: true
+
+  - script: pip install -r requirements.txt
+    displayName: 'Install requirements'
+    continueOnError: true
+    enabled: true
+
+  - script: mkdir Reports
+    displayName: 'Create Reports folder'
+    continueOnError: true
+    enabled: true
+
+  - script: appium-doctor
+    displayName: 'Check appium doctor'
+    continueOnError: true
+    enabled: true
+
+  - script: choco install wget
+    displayName: 'Install wget by choco'
+    continueOnError: true
+    enabled: true
+
+  - task: PowerShell@2
+    enabled: true
+    continueOnError: true
+    displayName: 'Start appium port 4747'
+    inputs:
+      targetType: 'inline'
+      script: |
+        appium -a 127.0.0.1 -p 4747 --relaxed-security > $(agent.buildDirectory)/s/Reports/appium_log.txt 2>&1 | out-null
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    displayName: 'Download APK candidate prod release'
+    enabled: true
+    continueOnError: true
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import json
+        import os
+
+        print('Beginning file download with requests')
+        currentDirectory: str = os.getcwd()
+        print(currentDirectory)
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/releases/1'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = currentDirectory + '\\app\\app_qa_candidate_prod_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    displayName: 'Download APK candidate release'
+    enabled: true
+    continueOnError: true
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import json
+        import os
+
+        print('Beginning file download with requests')
+        currentDirectory: str = os.getcwd()
+        print(currentDirectory)
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/release%20candidate/releases/latest'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = currentDirectory + '\\app\\app_qa_candidate_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - task: PythonScript@0
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+    displayName: 'Download APK daily release'
+    enabled: true
+    continueOnError: true
+    inputs:
+      scriptSource: inline
+      script: |
+        import requests
+        import json
+        import os
+
+        print('Beginning file download with requests')
+        currentDirectory: str = os.getcwd()
+        print(currentDirectory)
+        url = 'https://distribution.example.com/v0.1/apps/example-org/example-bank-android/distribution_groups/daily%20releases/releases/latest'
+        headers = {'X-API-Token': os.environ["DISTRIBUTION_API_TOKEN"]}
+        r = requests.get(url, headers=headers)
+        objeto = json.loads(r.content)
+        print(objeto['download_url'])
+        r1 = requests.get(objeto['download_url'])
+        apk_file = currentDirectory + '\\app\\app_qa_daily_release.apk'
+        with open(apk_file, 'wb') as f:
+            f.write(r1.content)
+
+        # Retrieve HTTP meta-data
+        print(r.status_code)
+        print(r.headers['content-type'])
+        print(r.encoding)
+
+  - script: ls -l $(agent.buildDirectory)/s/app/ 
+    enabled: true
+    continueOnError: true
+    displayName: 'Check files in app folder'
+
+  - script: |
+      git --no-pager log -n1
+      python --version
+      ffmpeg -version
+      appium --version
+      node --version
+    displayName: Check versions
+
+  - task: PowerShell@2
+    enabled: true
+    continueOnError: true
+    displayName: 'Download Android SDK, Create emulator, Start emulator, Set language pt-PT'
+    inputs:
+      targetType: 'inline'
+      script: |
+        cd 'C:\Program Files (x86)\Android\android-sdk\'
+        dir
+
+        cd $(agent.buildDirectory)/s/
+        dir
+        
+        sdkmanager --install 'system-images;android-29;google_apis;x86'
+        
+        avdmanager create avd -n emulator-5554 -k 'system-images;android-29;google_apis;x86' --force --device "Nexus 6P"
+        
+        emulator -list-avds
+        
+        emulator -avd emulator-5554 -no-boot-anim -no-snapshot 2>&1 | out-null
+        
+        adb shell "su 0 setprop persist.sys.locale pt-PT"
+        
+        adb shell "su 0 setprop persist.sys.country PT"
+        
+        adb shell "su 0 setprop ctl.restart zygote"
+        
+        adb devices
+
+  - task: PowerShell@2
+    env:
+      DISTRIBUTION_API_TOKEN: $(DISTRIBUTION_API_TOKEN)
+      BANK_API_CLIENT_ID: $(BANK_API_CLIENT_ID)
+      BANK_API_CLIENT_SECRET: $(BANK_API_CLIENT_SECRET)
+      BANK_API_SCOPE: $(BANK_API_SCOPE)
+      BANK_API_SUBSCRIPTION_KEY: $(BANK_API_SUBSCRIPTION_KEY)
+      APP_TEST_PIN: $(APP_TEST_PIN)
+      ONBOARDING_EMAIL_PREFIX: $(ONBOARDING_EMAIL_PREFIX)
+      ONBOARDING_EMAIL_ALTERNATE_PREFIX: $(ONBOARDING_EMAIL_ALTERNATE_PREFIX)
+      ONBOARDING_EMAIL_DOMAIN: $(ONBOARDING_EMAIL_DOMAIN)
+      DIGITALBANK_CONTACT_EMAIL: $(DIGITALBANK_CONTACT_EMAIL)
+    enabled: true
+    continueOnError: true
+    displayName: 'Download Android SDK, Create emulator, Start emulator, Set language pt-PT'
+    inputs:
+      targetType: 'inline'
+      script: |
+        cd $(agent.buildDirectory)/s/tests
+
+        py.test login_android_test.py -v -s --device android --html=$(agent.buildDirectory)/s/Reports/android-report.html
+
+  - task: CopyFiles@2
+    enabled: true
+    continueOnError: true
+    displayName: 'Copy folder reports'
+    inputs:
+      contents: 'Reports/**'
+      targetFolder: $(Build.ArtifactStagingDirectory)
+
+  - task: PublishBuildArtifacts@1
+    enabled: true
+    continueOnError: true
+    displayName: 'Publish Artifacts'
+    inputs:
+      pathToPublish: $(Build.ArtifactStagingDirectory)
+      artifactName: iOS_login
